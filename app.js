@@ -6,10 +6,27 @@
   const clamp = v => Math.max(0, Math.min(100, Math.round(v)));
 
   /* ---------- configuracao vinda do link (#ip=...&k=...) ---------- */
+  // So aceita IPv4 de rede privada: um link malicioso nao consegue apontar a pagina
+  // para um servidor externo e levar a chave da TV.
+  const isPrivateIp = v => {
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v || '')) return false;
+    const o = v.split('.').map(Number);
+    if (o.some(n => n > 255)) return false;
+    return o[0] === 10 || (o[0] === 192 && o[1] === 168) || (o[0] === 172 && o[1] >= 16 && o[1] <= 31);
+  };
+  const keyName = addr => 'tv_key_' + addr; // a chave fica presa ao IP da TV que a emitiu
+  if (localStorage.getItem('tv_key')) { // formato antigo: uma chave solta
+    const oldIp = localStorage.getItem('tv_ip');
+    if (isPrivateIp(oldIp)) localStorage.setItem(keyName(oldIp), localStorage.getItem('tv_key'));
+    localStorage.removeItem('tv_key');
+  }
   if (location.hash.length > 1) {
     const q = new URLSearchParams(location.hash.slice(1));
-    if (q.get('ip')) localStorage.setItem('tv_ip', q.get('ip'));
-    if (q.get('k')) localStorage.setItem('tv_key', q.get('k'));
+    const qip = (q.get('ip') || '').trim(), qk = (q.get('k') || '').trim();
+    if (isPrivateIp(qip)) {
+      localStorage.setItem('tv_ip', qip);
+      if (/^[0-9a-f]{16,64}$/i.test(qk)) localStorage.setItem(keyName(qip), qk);
+    }
     history.replaceState(null, '', location.pathname + location.search);
   }
 
@@ -23,8 +40,8 @@
 
   /* ---------- cliente webOS (SSAP) ---------- */
   const st = { on: false, volume: null, muted: false, appId: '', apps: {}, inputs: [], sound: '' };
-  let ip = localStorage.getItem('tv_ip') || '';
-  let key = localStorage.getItem('tv_key') || '';
+  let ip = isPrivateIp(localStorage.getItem('tv_ip')) ? localStorage.getItem('tv_ip') : '';
+  let key = ip ? (localStorage.getItem(keyName(ip)) || '') : '';
   let ws = null, pws = null, nextId = 1, signed = false, flipped = false, ready = false, failCount = 0, retryT = null;
   const pending = {}, subs = {};
 
@@ -63,13 +80,13 @@
   function handle(m) {
     if (m.id === 'register_0') {
       if (m.type === 'registered') {
-        key = m.payload['client-key']; localStorage.setItem('tv_key', key); onRegistered();
+        key = m.payload['client-key']; localStorage.setItem(keyName(ip), key); onRegistered();
       } else if (m.type === 'response' && m.payload && m.payload.pairingType) {
         status('pairing');
       } else if (m.type === 'error') {
         // firmware novo recusa o manifesto assinado e o antigo exige; tenta o outro uma vez
         if (!flipped) { flipped = true; signed = !signed; register(); }
-        else if (key) { key = ''; localStorage.removeItem('tv_key'); flipped = false; register(); }
+        else if (key) { key = ''; localStorage.removeItem(keyName(ip)); flipped = false; register(); }
         else status('fail', m.error);
       }
       return;
@@ -98,7 +115,10 @@
 
   function openPointer() {
     request('com.webos.service.networkinput/getPointerInputSocket').then(r => {
-      const p = new WebSocket(r.socketPath); pws = p;
+      // so abre o canal do cursor se ele for da propria TV
+      let u; try { u = new URL(r.socketPath); } catch (e) { return; }
+      if (!/^wss?:$/.test(u.protocol) || u.hostname !== ip) return;
+      const p = new WebSocket(u.href); pws = p;
       p.onclose = () => { if (pws === p) { pws = null; if (ready) setTimeout(openPointer, 1000); } };
     }).catch(() => { if (ready) setTimeout(openPointer, 2000); });
   }
@@ -286,9 +306,15 @@
   $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') { $('sendtxt').onclick(); send({ t: 'enter' }); } });
 
   // conexao: autorizar o certificado da TV e trocar IP
-  function saveIp() { const v = $('tvip').value.trim(); if (v && v !== ip) { ip = v; localStorage.setItem('tv_ip', ip); setupShownFor = ''; } }
-  $('authtv').onclick = () => { saveIp(); window.open('https://' + ip + ':3001/', '_blank'); };
-  $('retry').onclick = () => { saveIp(); failCount = 0; connect(); };
+  function saveIp() {
+    const v = $('tvip').value.trim();
+    if (!v || v === ip) return true;
+    if (!isPrivateIp(v)) { toast('IP inválido. Use o IP da TV na rede de casa (ex: 192.168.15.62)', 'bad'); return false; }
+    ip = v; localStorage.setItem('tv_ip', ip); key = localStorage.getItem(keyName(ip)) || ''; setupShownFor = '';
+    return true;
+  }
+  $('authtv').onclick = () => { if (!saveIp() || !ip) return; window.open(new URL('https://' + ip + ':3001/').href, '_blank', 'noopener'); };
+  $('retry').onclick = () => { if (!saveIp()) return; failCount = 0; connect(); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !ready) { failCount = 0; connect(); } });
 
   /* ---------- touchpad ---------- */
