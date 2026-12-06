@@ -9,7 +9,9 @@
   // So aceita IPv4 de rede privada: um link malicioso nao consegue apontar a pagina
   // para um servidor externo e levar a chave da TV.
   const isPrivateIp = v => {
-    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v || '')) return false;
+    // forma canonica: sem zero a esquerda (o navegador le "010" como octal = 8)
+    if (!/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(v || '')) return false;
+    try { if (new URL('https://' + v + '/').hostname !== v) return false; } catch (e) { return false; }
     const o = v.split('.').map(Number);
     if (o.some(n => n > 255)) return false;
     return o[0] === 10 || (o[0] === 192 && o[1] === 168) || (o[0] === 172 && o[1] >= 16 && o[1] <= 31);
@@ -52,10 +54,11 @@
     ready = false; status('connecting');
     let opened = false;
     let sock;
-    try { sock = new WebSocket('wss://' + ip + ':3001'); } catch (e) { status('fail'); return; }
+    const sockIp = ip;
+    try { sock = new WebSocket('wss://' + sockIp + ':3001'); } catch (e) { status('fail'); return; }
     ws = sock;
-    sock.onopen = () => { opened = true; failCount = 0; flipped = false; register(); };
-    sock.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } handle(m); };
+    sock.onopen = () => { if (ws !== sock) return; opened = true; failCount = 0; flipped = false; register(); };
+    sock.onmessage = ev => { if (ws !== sock || ip !== sockIp) return; let m; try { m = JSON.parse(ev.data); } catch (e) { return; } handle(m, sockIp); };
     sock.onclose = () => {
       if (ws !== sock) return;
       ready = false; st.on = false; render();
@@ -77,16 +80,16 @@
     ws.send(JSON.stringify(msg));
   }
 
-  function handle(m) {
+  function handle(m, sockIp) {
     if (m.id === 'register_0') {
       if (m.type === 'registered') {
-        key = m.payload['client-key']; localStorage.setItem(keyName(ip), key); onRegistered();
+        key = m.payload['client-key']; localStorage.setItem(keyName(sockIp), key); onRegistered();
       } else if (m.type === 'response' && m.payload && m.payload.pairingType) {
         status('pairing');
       } else if (m.type === 'error') {
         // firmware novo recusa o manifesto assinado e o antigo exige; tenta o outro uma vez
         if (!flipped) { flipped = true; signed = !signed; register(); }
-        else if (key) { key = ''; localStorage.removeItem(keyName(ip)); flipped = false; register(); }
+        else if (key) { key = ''; localStorage.removeItem(keyName(sockIp)); flipped = false; register(); }
         else status('fail', m.error);
       }
       return;
@@ -310,6 +313,9 @@
     const v = $('tvip').value.trim();
     if (!v || v === ip) return true;
     if (!isPrivateIp(v)) { toast('IP inválido. Use o IP da TV na rede de casa (ex: 192.168.15.62)', 'bad'); return false; }
+    if (ws) { const old = ws; ws = null; try { old.close(); } catch (e) {} }
+    if (pws) { try { pws.close(); } catch (e) {} pws = null; }
+    ready = false; st.on = false;
     ip = v; localStorage.setItem('tv_ip', ip); key = localStorage.getItem(keyName(ip)) || ''; setupShownFor = '';
     return true;
   }
