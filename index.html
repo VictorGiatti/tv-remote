@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Controle TV">
+<meta name="referrer" content="no-referrer">
+<title>Controle da TV</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="status"><span class="dot" id="dot"></span><span class="appname" id="appname">Conectando na TV...</span><span class="chip" id="volchip"></span></div>
+    <button class="k round mic" id="mic" title="Comando de voz (V)"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button class="k round pw" data-act='{"t":"power"}' title="Desligar"><svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></button>
+  </div>
+
+  <div class="pad" id="pad">
+    <div class="hint" id="padhint">Arraste para mover o cursor<br>Toque para clicar · dois dedos para rolar</div>
+    <div class="tools">
+      <button class="k" id="lockbtn" hidden><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v3"/></svg>Modo mouse</button>
+      <label class="sens">Sensibilidade <input type="range" id="sens" min="0.5" max="3.5" step="0.1"></label>
+    </div>
+  </div>
+
+  <div class="nav">
+    <div class="dpad">
+      <button class="k up" data-b="UP" data-rep><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <button class="k lt" data-b="LEFT" data-rep><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button class="k ok" data-b="ENTER">OK</button>
+      <button class="k rt" data-b="RIGHT" data-rep><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+      <button class="k dn" data-b="DOWN" data-rep><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    <div class="navrow">
+      <button class="k" data-b="BACK" title="Voltar"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="k" data-b="HOME" title="Início"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg></button>
+      <button class="k" data-b="QMENU" title="Ajustes rápidos"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button>
+    </div>
+  </div>
+
+  <div class="rock">
+    <div class="rocker">
+      <button class="k" data-act='{"t":"vol","v":"up"}' data-rep>+</button>
+      <div class="lbl">VOL<b id="volnum">-</b></div>
+      <button class="k" data-act='{"t":"vol","v":"down"}' data-rep>&minus;</button>
+    </div>
+    <div class="midcol">
+      <button class="k" id="mutebtn" data-act='{"t":"vol","v":"mute"}'><svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>Mudo</button>
+      <button class="k" data-sheet="kbd"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Teclado</button>
+      <button class="k" data-sheet="inputs"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Entrada</button>
+    </div>
+    <div class="rocker">
+      <button class="k" data-act='{"t":"ch","v":"up"}' data-rep><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+      <div class="lbl">CANAL</div>
+      <button class="k" data-act='{"t":"ch","v":"down"}' data-rep><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="tabs">
+      <button class="tab sel" data-tab="apps">Apps</button>
+      <button class="tab" data-tab="media">Mídia</button>
+      <button class="tab" data-tab="num">Números</button>
+      <button class="tab" data-tab="more">Mais</button>
+    </div>
+    <div class="panel sel" id="p-apps"></div>
+    <div class="panel" id="p-media">
+      <button class="k" data-b="REWIND" data-rep title="Voltar"><svg viewBox="0 0 24 24"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/></svg></button>
+      <button class="k" data-b="PLAY" title="Play"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg></button>
+      <button class="k" data-b="PAUSE" title="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <button class="k" data-b="STOP" title="Parar"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg></button>
+      <button class="k" data-b="FASTFORWARD" data-rep title="Avançar"><svg viewBox="0 0 24 24"><path d="M13 6l7 6-7 6zM4 6l7 6-7 6z"/></svg></button>
+      <span class="sep"></span>
+      <button class="k" data-b="CC">Legendas</button>
+      <button class="k" data-b="SAP">Áudio</button>
+      <button class="k" data-b="INFO">Info</button>
+    </div>
+    <div class="panel" id="p-num">
+      <button class="k" data-b="1">1</button><button class="k" data-b="2">2</button><button class="k" data-b="3">3</button>
+      <button class="k" data-b="4">4</button><button class="k" data-b="5">5</button><button class="k" data-b="6">6</button>
+      <button class="k" data-b="7">7</button><button class="k" data-b="8">8</button><button class="k" data-b="9">9</button>
+      <button class="k" data-b="DASH">-</button><button class="k" data-b="0">0</button><button class="k" data-b="ENTER">OK</button>
+      <button class="k" data-b="LIST">Lista</button><button class="k" data-b="PROGRAM">Guia</button>
+    </div>
+    <div class="panel" id="p-more">
+      <button class="k" id="alwaysbtn">Ouvir sempre: não</button>
+      <button class="k" data-sheet="help">Voz e atalhos</button>
+      <button class="k" data-act='{"t":"settings"}'>Configurações</button>
+      <button class="k" data-sheet="allapps">Todos os apps</button>
+      <button class="k" data-sheet="sound">Saída de som</button>
+      <button class="k" data-act='{"t":"screen","on":false}'>Desligar tela</button>
+      <button class="k" data-b="RECENT">Recentes</button>
+      <button class="k" data-b="EXIT">Sair</button>
+      <button class="k" data-sheet="setup">Conexão</button>
+      <span class="sep"></span>
+      <button class="k cbtn" data-b="RED" style="background:#c62828" title="Vermelho"></button>
+      <button class="k cbtn" data-b="GREEN" style="background:#2e7d32" title="Verde"></button>
+      <button class="k cbtn" data-b="YELLOW" style="background:#f9a825" title="Amarelo"></button>
+      <button class="k cbtn" data-b="BLUE" style="background:#1565c0" title="Azul"></button>
+    </div>
+  </div>
+</div>
+
+<!-- conexao com a TV -->
+<div class="sheet" id="setup"><div class="card setup">
+  <h3>Conectar na TV</h3>
+  <p id="setupmsg">Não consegui falar com a TV.</p>
+  <ol class="steps">
+    <li>A TV precisa estar <b>ligada</b> e no mesmo Wi-Fi do celular.</li>
+    <li>Primeira vez neste celular: toque em <b>Autorizar a TV</b>. Vai abrir um aviso de conexão "não particular" (é o certificado da própria TV). Toque em <b>Avançado</b> e depois em <b>Continuar</b>. Depois volte para esta aba.</li>
+    <li>Se o navegador perguntar se pode acessar <b>dispositivos da rede local</b>, toque em <b>Permitir</b>.</li>
+  </ol>
+  <div class="row">
+    <button class="k" id="authtv" style="background:var(--acc)">Autorizar a TV</button>
+    <button class="k" id="retry">Tentar de novo</button>
+  </div>
+  <p>IP da TV: <input id="tvip" style="width:auto;display:inline-block;font-size:inherit;padding:.3em .6em" inputmode="decimal"></p>
+  <button class="k" data-close>Fechar</button>
+</div></div>
+
+<div class="sheet" id="kbd"><div class="card">
+  <h3>Digitar na TV</h3>
+  <p>Abra um campo de busca na TV e digite aqui.</p>
+  <input id="txt" placeholder="Texto para a TV" autocomplete="off" enterkeyhint="send">
+  <div class="row">
+    <button class="k" id="sendtxt">Enviar</button>
+    <button class="k" data-act='{"t":"del"}' data-rep>Apagar letra</button>
+    <button class="k" data-act='{"t":"enter"}'>Enter</button>
+    <button class="k" data-close>Fechar</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="inputs"><div class="card">
+  <h3>Entrada</h3>
+  <div class="grid" id="inlist"></div>
+  <button class="k" data-close>Fechar</button>
+</div></div>
+
+<div class="sheet" id="allapps"><div class="card" style="height:92vh">
+  <h3>Todos os apps</h3>
+  <input id="appfilter" placeholder="Procurar app" autocomplete="off">
+  <div class="grid" id="applist" style="flex:1"></div>
+  <button class="k" data-close>Fechar</button>
+</div></div>
+
+<div class="sheet" id="sound"><div class="card">
+  <h3>Saída de som</h3>
+  <p id="soundnow"></p>
+  <div class="grid">
+    <button class="k" data-act='{"t":"sound","v":"tv_speaker"}' data-closeafter>Alto-falante da TV</button>
+    <button class="k" data-act='{"t":"sound","v":"bt_soundbar"}' data-closeafter>Bluetooth</button>
+    <button class="k" data-act='{"t":"sound","v":"external_arc"}' data-closeafter>HDMI ARC</button>
+    <button class="k" data-act='{"t":"sound","v":"external_optical"}' data-closeafter>Óptico</button>
+  </div>
+  <button class="k" data-close>Fechar</button>
+</div></div>
+
+<div class="sheet" id="voicesheet"><div class="card">
+  <h3>Comando de voz</h3>
+  <p id="voicehint"></p>
+  <input id="cmd" placeholder="Toque aqui e use o microfone do teclado" autocomplete="off" enterkeyhint="go">
+  <div class="row">
+    <button class="k" id="runcmd">Executar</button>
+    <button class="k" data-close>Fechar</button>
+  </div>
+</div></div>
+
+<div class="sheet" id="help"><div class="card">
+  <h3>Comandos de voz</h3>
+  <p>Toque no microfone e fale. Exemplos: "aumenta o volume", "volume 20", "abre a Netflix", "canal 5", "desce três", "baixo, direita, ok", "pausa", "pesquisa Stranger Things", "HDMI 2", "som no Bluetooth", "desliga a tela", "desliga a TV".</p>
+  <p>Com <b>Ouvir sempre</b> ligado, comece a frase com <b>"TV"</b>: "TV, abre o YouTube". Assim o som da própria TV não vira comando.</p>
+  <p>Para <b>ligar</b> a TV desligada use "Alexa, liga a TV" ou o botão da TV: com ela desligada o celular não alcança.</p>
+  <p id="voicewhy"></p>
+  <h3>Atalhos de teclado (PC)</h3>
+  <div class="keys">
+    <b>Setas / Enter</b><span>navegar / OK</span>
+    <b>Backspace ou Esc</b><span>voltar</span>
+    <b>H</b><span>início</span>
+    <b>+ / -</b><span>volume</span>
+    <b>M</b><span>mudo</span>
+    <b>PageUp / PageDown</b><span>canal</span>
+    <b>Espaço</b><span>play / pausa</span>
+    <b>0 a 9</b><span>números</span>
+    <b>V</b><span>falar um comando</span>
+  </div>
+  <button class="k" data-close>Fechar</button>
+</div></div>
+
+<div class="bubble" id="bubble"></div>
+<div class="toast" id="toast"></div>
+
+<script src="reg.js"></script>
+<script src="voice.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
